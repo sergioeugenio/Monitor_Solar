@@ -1,0 +1,39 @@
+# Iniciar todos los servicios
+cd ~/solar-monitor
+docker compose up -d
+
+# Ver estado de los contenedores
+docker compose ps
+
+# Ver logs en tiempo real
+docker compose logs -f homeassistant
+
+# Ver logs específicos
+docker compose logs homeassistant
+
+# Parar todos los servicios
+docker compose down
+
+# Parar y eliminar contenedores
+docker compose down -v
+
+# Reiniciar un servicio específico
+docker compose restart homeassistant
+
+# Recargar configuración (sin reiniciar)
+docker compose exec homeassistant ha core reload
+
+# Ver todos los contenedores
+docker ps -a
+
+# Ver uso de recursos
+docker stats
+
+# Acceder al shell del contenedor
+docker exec -it homeassistant /bin/bash
+
+# Ver imágenes descargadas
+docker images
+
+# Limpiar recursos no utilizados
+docker system prune -f

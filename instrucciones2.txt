@@ -1,0 +1,411 @@
+Guía Completa: Instalación Raspberry Pi 4 + Docker + Home Assistant
+📋 Requisitos Previos
+
+    Raspberry Pi 4 (4GB+ RAM recomendado)
+
+    Tarjeta SD de 32GB+ (Clase 10)
+
+    Fuente alimentación oficial
+
+    Cable Ethernet o WiFi
+
+🚀 PASO 1: Instalar Raspberry Pi OS Lite
+1.1 Descargar e Instalar Raspberry Pi Imager
+bash
+
+# Descargar desde: https://www.raspberrypi.com/software/
+# O instalar en Linux:
+sudo apt update
+sudo apt install rpi-imager
+
+1.2 Grabar SO en Tarjeta SD
+
+    Ejecutar Raspberry Pi Imager
+
+    SO: Raspberry Pi OS Lite (64-bit)
+
+    Almacenamiento: Seleccionar tarjeta SD
+
+    Configuración avanzada (⚙️):
+
+        ✅ Habilitar SSH
+
+        ✅ Configurar usuario/contraseña
+
+        ✅ Configurar WiFi (opcional)
+
+        ✅ Configurar locale (es_ES.UTF-8)
+
+1.3 Boot y Configuración Inicial
+bash
+
+# Conectar vía SSH (IP desde router o usar 'raspberrypi.local')
+ssh pi@raspberrypi.local
+
+# Actualizar sistema
+sudo apt update && sudo apt upgrade -y
+
+# Configurar aspectos básicos
+sudo raspi-config
+# → Opciones recomendadas:
+#   1. System Options → Password / Hostname
+#   2. Localisation Options → Locale, Timezone
+#   3. Advanced Options → Expand Filesystem
+
+🐳 PASO 2: Instalar Docker y Docker Compose
+2.1 Instalar Docker
+bash
+
+# Descargar script de instalación
+curl -fsSL https://get.docker.com -o get-docker.sh
+
+# Ejecutar instalación
+sudo sh get-docker.sh
+
+# Agregar usuario al grupo docker
+sudo usermod -aG docker pi
+
+# Reiniciar sesión SSH o ejecutar:
+newgrp docker
+
+# Verificar instalación
+docker --version
+
+2.2 Instalar Docker Compose
+bash
+
+# Instalar docker-compose
+sudo apt install docker-compose-plugin -y
+
+# Verificar instalación
+docker compose version
+
+2.3 Configurar Docker para iniciar con el sistema
+bash
+
+sudo systemctl enable docker
+sudo systemctl start docker
+
+🏠 PASO 3: Configurar Estructura para Home Assistant
+3.1 Crear Directorios
+bash
+
+# Crear directorio principal
+mkdir -p ~/solar-monitor/{homeassistant,scripts,backups}
+cd ~/solar-monitor
+
+# Estructura final:
+# solar-monitor/
+# ├── docker-compose.yml
+# ├── homeassistant/          # Configuración de HA
+# ├── scripts/               # Scripts personalizados
+# └── backups/               # Backups automáticos
+
+3.2 Crear docker-compose.yml
+bash
+
+nano docker-compose.yml
+
+yaml
+
+version: '3.8'
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    volumes:
+      - ./homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+      - /dev:/dev:ro
+    devices:
+      - "/dev/ttyUSB0:/dev/ttyUSB0"  # Inversor
+      - "/dev/ttyUSB1:/dev/ttyUSB1"  # Baterías
+    environment:
+      - TZ=Europe/Madrid
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8123"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Opcional: Node-RED para automatizaciones
+  nodered:
+    image: nodered/node-red
+    container_name: nodered
+    volumes:
+      - ./nodered-data:/data
+    restart: unless-stopped
+    network_mode: host
+
+
+PASO 4: Gestión de Contenedores Docker
+4.1 Comandos Básicos de Gestión
+bash
+
+# Iniciar todos los servicios
+cd ~/solar-monitor
+docker compose up -d
+
+# Ver estado de los contenedores
+docker compose ps
+
+# Ver logs en tiempo real
+docker compose logs -f homeassistant
+
+# Ver logs específicos
+docker compose logs homeassistant
+
+# Parar todos los servicios
+docker compose down
+
+# Parar y eliminar contenedores
+docker compose down -v
+
+# Reiniciar un servicio específico
+docker compose restart homeassistant
+
+# Recargar configuración (sin reiniciar)
+docker compose exec homeassistant ha core reload
+
+4.2 Comandos Docker Directos
+bash
+
+# Ver todos los contenedores
+docker ps -a
+
+# Ver uso de recursos
+docker stats
+
+# Acceder al shell del contenedor
+docker exec -it homeassistant /bin/bash
+
+# Ver imágenes descargadas
+docker images
+
+# Limpiar recursos no utilizados
+docker system prune -f
+
+PASO 5: Actualización y Mantenimiento
+5.1 Actualizar Home Assistant
+bash
+
+# Parar servicios
+docker compose down
+
+# Actualizar imágenes
+docker compose pull
+
+# Reiniciar con nuevas imágenes
+docker compose up -d
+
+# Limpiar imágenes antiguas
+docker image prune -f
+
+5.2 Script de Actualización Automática
+bash
+
+# Crear script de actualización
+nano ~/solar-monitor/scripts/update-ha.sh
+
+bash
+
+#!/bin/bash
+echo "🧹 Deteniendo servicios..."
+docker compose down
+
+echo "📥 Actualizando imágenes..."
+docker compose pull
+
+echo "🚀 Iniciando servicios..."
+docker compose up -d
+
+echo "🧽 Limpiando imágenes antiguas..."
+docker image prune -f
+
+echo "✅ Actualización completada!"
+docker compose ps
+
+bash
+
+# Hacer ejecutable el script
+chmod +x ~/solar-monitor/scripts/update-ha.sh
+
+# Ejecutar actualización
+~/solar-monitor/scripts/update-ha.sh
+
+📚 PASO 6: Control de Versiones con Git
+6.1 Inicializar Repositorio Git
+bash
+
+cd ~/solar-monitor
+
+# Inicializar repositorio
+git init
+
+# Configurar usuario
+git config user.email "tu-email@dominio.com"
+git config user.name "Tu Nombre"
+
+# Crear .gitignore
+nano .gitignore
+
+gitignore
+
+# .gitignore
+homeassistant/.storage/
+homeassistant/tts/
+homeassistant/__pycache__/
+backups/
+*.log
+*.db
+*.sqlite
+
+6.2 Comandos Git Básicos
+bash
+
+# Añadir archivos al repositorio
+git add docker-compose.yml scripts/ .gitignore
+
+# Hacer commit inicial
+git commit -m "Initial commit: Solar Monitor Setup"
+
+# Añadir repositorio remoto (crear primero en GitHub/GitLab)
+git remote add origin https://github.com/tu-usuario/solar-monitor.git
+
+# Subir cambios
+git push -u origin main
+
+# Flujo de trabajo diario
+git add .
+git commit -m "Descripción de los cambios"
+git push origin main
+
+6.3 Script de Sincronización Automática
+bash
+
+nano ~/solar-monitor/scripts/git-sync.sh
+
+bash
+
+#!/bin/bash
+cd ~/solar-monitor
+
+# Obtener cambios remotos
+git fetch origin
+
+# Verificar si hay cambios locales
+if git status --porcelain | grep -q "."; then
+    echo "📝 Hay cambios locales, sincronizando..."
+    git add .
+    git commit -m "Auto-sync: $(date '+%Y-%m-%d %H:%M:%S')"
+    git pull --rebase origin main
+    git push origin main
+    echo "✅ Sincronización completada!"
+else
+    echo "📭 No hay cambios locales que sincronizar"
+fi
+
+bash
+
+chmod +x ~/solar-monitor/scripts/git-sync.sh
+
+# Ejecutar sincronización
+~/solar-monitor/scripts/git-sync.sh
+
+🛡️ PASO 7: Configuración de Backup Automático
+7.1 Script de Backup
+bash
+
+nano ~/solar-monitor/scripts/backup.sh
+
+bash
+
+#!/bin/bash
+BACKUP_DIR="/home/pi/solar-monitor/backups"
+DATE=$(date '+%Y-%m-%d_%H-%M-%S')
+
+echo "💾 Creando backup..."
+
+# Crear backup de Home Assistant
+docker compose stop homeassistant
+tar -czf $BACKUP_DIR/ha-backup-$DATE.tar.gz homeassistant/
+docker compose start homeassistant
+
+# Backup de scripts y configuración
+tar -czf $BACKUP_DIR/config-backup-$DATE.tar.gz docker-compose.yml scripts/
+
+# Limpiar backups antiguos (mantener últimos 7)
+find $BACKUP_DIR -name "*.tar.gz" -type f -mtime +7 -delete
+
+echo "✅ Backup completado: $BACKUP_DIR/ha-backup-$DATE.tar.gz"
+
+bash
+
+chmod +x ~/solar-monitor/scripts/backup.sh
+
+# Probar backup
+~/solar-monitor/scripts/backup.sh
+
+🔧 PASO 8: Configuración Final
+8.1 Configurar Permisos Serial
+bash
+
+# Agregar usuario a grupos necesarios
+sudo usermod -a -G dialout pi
+sudo usermod -a -G tty pi
+
+# Reiniciar para aplicar cambios
+sudo reboot
+
+8.2 Verificar Instalación
+bash
+
+# Verificar que Home Assistant está corriendo
+docker compose ps
+
+# Acceder a Home Assistant
+# http://raspberrypi.local:8123
+
+8.3 Configurar Arranque Automático
+bash
+
+# Crear servicio systemd (opcional)
+sudo nano /etc/systemd/system/solar-monitor.service
+
+ini
+
+[Unit]
+Description=Solar Monitor Docker Compose
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/pi/solar-monitor
+ExecStart=docker compose up -d
+ExecStop=docker compose down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+
+bash
+
+sudo systemctl enable solar-monitor.service
+
+Verificación Final
+bash
+
+# Comandos de verificación
+docker compose ps          # Estado contenedores
+docker logs homeassistant  # Logs de HA
+ls -la /dev/ttyUSB*       # Ver dispositivos seriales
+
+¡Tu sistema está listo! 
+Ahora puedes acceder a Home Assistant en http://raspberrypi.local:8123 y 
+comenzar la configuración.
