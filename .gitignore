@@ -1,0 +1,8 @@
+# .gitignore
+homeassistant/.storage/
+homeassistant/tts/
+homeassistant/__pycache__/
+backups/
+*.log
+*.db
+*.sqlite

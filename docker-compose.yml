@@ -1,0 +1,34 @@
+version: '3.8'
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    volumes:
+      - ./homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+      - /dev:/dev:ro
+    devices:
+      - "/dev/ttyUSB0:/dev/ttyUSB0"  # Inversor
+      - "/dev/ttyUSB1:/dev/ttyUSB1"  # Baterías
+    environment:
+      - TZ=Europe/Madrid
+      - DISABLE_HASSIO_BLUETOOTH=true
+      - DISABLE_HASSIO_BLUETOOTH_BETA=true
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8123"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Opcional: Node-RED para automatizaciones
+  nodered:
+    image: nodered/node-red
+    container_name: nodered
+    volumes:
+      - ./nodered-data:/data
+    restart: unless-stopped
+    network_mode: host
